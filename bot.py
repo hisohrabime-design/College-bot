@@ -4,88 +4,133 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
 
 # --- تنظیمات اولیه ---
-# توکن از تنظیمات سرور (Variables در Railway) خونده می‌شه
 TOKEN = os.environ.get("TOKEN")
 
-# فعال کردن لاگ‌ها برای دیباگ
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 
-# --- تعریف منوها ---
+# --- تابع کمکی برای ارسال فایل ---
+async def send_pdf(query, file_name, display_name):
+    try:
+        with open(file_name, 'rb') as f:
+            await query.message.reply_document(document=f, filename=display_name)
+    except FileNotFoundError:
+        await query.message.reply_text(f"⚠️ شرمنده، فایل {display_name} فعلاً موجود نیست!")
+
+# --- شروع ربات ---
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = [
-        [InlineKeyboardButton("📝 امتحانات", callback_data='exams_menu')],
-        [InlineKeyboardButton("📚 جزوات و منابع", callback_data='resources_menu')]
+        [InlineKeyboardButton("📝 امتحان بعدی چیه؟", callback_data='next_exam')],
+        [InlineKeyboardButton("📚 دنبال جزوه میگردم", callback_data='find_notes')],
+        [InlineKeyboardButton("🍿 خستم، فیلمی سریالی چیزی معرفی کن", callback_data='fun_stuff')]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
-    await update.message.reply_text("سلام! به ربات خدمات‌رسانی خوش آمدید. لطفاً یک گزینه را انتخاب کنید:", reply_markup=reply_markup)
+    await update.message.reply_text("بفرما داخل دکتر، دم در بده! 😎\nچه کمکی از دستم برمیاد؟", reply_markup=reply_markup)
 
+# --- مدیریت دکمه‌ها ---
 async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
-    await query.answer() # به تلگرام خبر می‌دهیم که دکمه زده شد
-
+    await query.answer()
     data = query.data
 
-    if data == 'exams_menu':
+    # --- بخش امتحان بعدی ---
+    if data == 'next_exam':
+        text = ("🔴 <b>میان ترم فیزیولوژی</b>\n\n"
+                "📆 <b>تاریخ برگزاری:</b> سه شنبه ۲۴ آذر ماه ۱۴۰۵\n"
+                "⏰ <b>ساعت برگزاری:</b> ۹:۰۰\n\n"
+                "📊 <b>بارم کل:</b> ۱۰.۵ نمره!\n"
+                "👨‍🏫 استاد سلطانی: ۵.۵ نمره\n"
+                "👩‍🏫 استاد نوذری: ۵ نمره")
         keyboard = [
-            [InlineKeyboardButton("📅 آزمون پیش رو", callback_data='upcoming_exam')],
-            [InlineKeyboardButton("⬅️ بازگشت به صفحه قبل", callback_data='main_menu')]
+            [InlineKeyboardButton("📖 چی بخونم؟", callback_data='what_to_study')],
+            [InlineKeyboardButton("🆘 هیچی نخوندم، خلاصه داری؟", callback_data='no_summary')],
+            [InlineKeyboardButton("⬅️ بازگشت به قبل", callback_data='main_menu')]
         ]
-        await query.edit_message_text("بخش امتحانات. یک گزینه را انتخاب کنید:", reply_markup=InlineKeyboardMarkup(keyboard))
+        await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode='HTML')
 
-    elif data == 'upcoming_exam':
+    elif data == 'no_summary':
+        keyboard = [[InlineKeyboardButton("⬅️ بازگشت به قبل", callback_data='next_exam')]]
+        await query.edit_message_text("😅 شرمنده هنوز چیزی نداریم!", reply_markup=InlineKeyboardMarkup(keyboard))
+
+    elif data == 'what_to_study':
         keyboard = [
-            [InlineKeyboardButton("ℹ️ اطلاعات کلی", callback_data='general_info')],
-            [InlineKeyboardButton("📂 منابع", callback_data='send_files')],
-            [InlineKeyboardButton("⬅️ بازگشت به صفحه قبل", callback_data='exams_menu')]
+            [InlineKeyboardButton("👨‍🏫 استاد زهرا سلطانی", callback_data='prof_soltani')],
+            [InlineKeyboardButton("👩‍🏫 استاد معصومه نوذری", callback_data='prof_nozari')],
+            [InlineKeyboardButton("⬅️ بازگشت به قبل", callback_data='next_exam')]
         ]
-        await query.edit_message_text("بخش آزمون پیش رو. یک گزینه را انتخاب کنید:", reply_markup=InlineKeyboardMarkup(keyboard))
+        await query.edit_message_text("کدوم استاد؟ 🤔", reply_markup=InlineKeyboardMarkup(keyboard))
 
-    elif data == 'general_info':
+    # --- بخش استاد سلطانی ---
+    elif data == 'prof_soltani':
         keyboard = [
-            [InlineKeyboardButton("⬅️ بازگشت به صفحه قبل", callback_data='upcoming_exam')]
+            [InlineKeyboardButton("📑 تک تک بده", callback_data='soltani_parts')],
+            [InlineKeyboardButton("📦 کلش رو بده", callback_data='soltani_full')],
+            [InlineKeyboardButton("⬅️ بازگشت به قبل", callback_data='what_to_study')]
         ]
-        await query.edit_message_text("اطلاعات کلی آزمون: (اینجا می‌تونی تاریخ و ساعت رو بنویسی)", reply_markup=InlineKeyboardMarkup(keyboard))
+        await query.edit_message_text("جزوه استاد سلطانی رو چطور می‌خوای؟", reply_markup=InlineKeyboardMarkup(keyboard))
 
-    elif data == 'send_files':
-        # اینجا فایل PDF ارسال می‌شود
-        # نکته: نام فایل باید دقیقاً با نام فایلی که در سرور آپلود می‌کنی یکی باشد
-        await query.edit_message_text("در حال ارسال فایل...")
-        
-        try:
-            # باز کردن و ارسال فایل
-            with open('lesson.pdf', 'rb') as f:
-                await context.bot.send_document(chat_id=query.message.chat_id, document=f, filename="جزوه.pdf")
-            
-            keyboard = [
-                [InlineKeyboardButton("⬅️ بازگشت به صفحه قبل", callback_data='upcoming_exam')]
-            ]
-            await context.bot.send_message(chat_id=query.message.chat_id, text="فایل ارسال شد. کاری دیگر لازم است؟", reply_markup=InlineKeyboardMarkup(keyboard))
-        except FileNotFoundError:
-            await context.bot.send_message(chat_id=query.message.chat_id, text="خطا: فایل پیدا نشد. لطفاً به مدیر اطلاع دهید.")
+    elif data == 'soltani_parts':
+        await query.edit_message_text("در حال ارسال فایل‌های تک‌تک استاد سلطانی... (۱ از ۷)")
+        await send_pdf(query, 'soltani_part1.pdf', 'جزوه سلطانی - بخش ۱')
+        await send_pdf(query, 'soltani_part2.pdf', 'جزوه سلطانی - بخش ۲')
+        await send_pdf(query, 'soltani_part3.pdf', 'جزوه سلطانی - بخش ۳')
+        await send_pdf(query, 'soltani_part4.pdf', 'جزوه سلطانی - بخش ۴')
+        await send_pdf(query, 'soltani_part5.pdf', 'جزوه سلطانی - بخش ۵')
+        await send_pdf(query, 'soltani_part6.pdf', 'جزوه سلطانی - بخش ۶')
+        await send_pdf(query, 'soltani_part7.pdf', 'جزوه سلطانی - بخش ۷')
+        keyboard = [[InlineKeyboardButton("⬅️ بازگشت به قبل", callback_data='prof_soltani')]]
+        await query.message.reply_text("تموم شد! چیز دیگه‌ای لازم داری؟", reply_markup=InlineKeyboardMarkup(keyboard))
 
-    elif data == 'resources_menu':
+    elif data == 'soltani_full':
+        await query.edit_message_text("در حال ارسال فایل کامل استاد سلطانی...")
+        await send_pdf(query, 'soltani_full.pdf', 'جزوه کامل سلطانی')
+        keyboard = [[InlineKeyboardButton("⬅️ بازگشت به قبل", callback_data='prof_soltani')]]
+        await query.message.reply_text("بفرما! چیز دیگه‌ای لازم داری؟", reply_markup=InlineKeyboardMarkup(keyboard))
+
+    # --- بخش استاد نوذری ---
+    elif data == 'prof_nozari':
         keyboard = [
-            [InlineKeyboardButton("⬅️ بازگشت به صفحه قبل", callback_data='main_menu')]
+            [InlineKeyboardButton("📑 تک تک بده", callback_data='nozari_parts')],
+            [InlineKeyboardButton("📦 کلش رو بده", callback_data='nozari_full')],
+            [InlineKeyboardButton("⬅️ بازگشت به قبل", callback_data='what_to_study')]
         ]
-        await query.edit_message_text("بخش جزوات و منابع (به زودی تکمیل می‌شود...)", reply_markup=InlineKeyboardMarkup(keyboard))
+        await query.edit_message_text("جزوه استاد نوذری رو چطور می‌خوای؟", reply_markup=InlineKeyboardMarkup(keyboard))
 
+    elif data == 'nozari_parts':
+        await query.edit_message_text("در حال ارسال فایل‌های تک‌تک استاد نوذری... (۱ از ۵)")
+        await send_pdf(query, 'nozari_part1.pdf', 'جزوه نوذری - بخش ۱')
+        await send_pdf(query, 'nozari_part2.pdf', 'جزوه نوذری - بخش ۲')
+        await send_pdf(query, 'nozari_part3.pdf', 'جزوه نوذری - بخش ۳')
+        await send_pdf(query, 'nozari_part4.pdf', 'جزوه نوذری - بخش ۴')
+        await send_pdf(query, 'nozari_part5.pdf', 'جزوه نوذری - بخش ۵')
+        keyboard = [[InlineKeyboardButton("⬅️ بازگشت به قبل", callback_data='prof_nozari')]]
+        await query.message.reply_text("تموم شد! چیز دیگه‌ای لازم داری؟", reply_markup=InlineKeyboardMarkup(keyboard))
+
+    elif data == 'nozari_full':
+        await query.edit_message_text("در حال ارسال فایل کامل استاد نوذری...")
+        await send_pdf(query, 'nozari_full.pdf', 'جزوه کامل نوذری')
+        keyboard = [[InlineKeyboardButton("⬅️ بازگشت به قبل", callback_data='prof_nozari')]]
+        await query.message.reply_text("بفرما! چیز دیگه‌ای لازم داری؟", reply_markup=InlineKeyboardMarkup(keyboard))
+
+    # --- بخش‌های دیگر (فعلاً خالی) ---
+    elif data in ['find_notes', 'fun_stuff']:
+        keyboard = [[InlineKeyboardButton("⬅️ بازگشت به منوی اصلی", callback_data='main_menu')]]
+        await query.edit_message_text("🚧 این بخش به زودی تکمیل می‌شود...", reply_markup=InlineKeyboardMarkup(keyboard))
+
+    # --- بازگشت به منوی اصلی ---
     elif data == 'main_menu':
-        # برگشت به منوی اصلی
         keyboard = [
-            [InlineKeyboardButton("📝 امتحانات", callback_data='exams_menu')],
-            [InlineKeyboardButton("📚 جزوات و منابع", callback_data='resources_menu')]
+            [InlineKeyboardButton("📝 امتحان بعدی چیه؟", callback_data='next_exam')],
+            [InlineKeyboardButton("📚 دنبال جزوه میگردم", callback_data='find_notes')],
+            [InlineKeyboardButton("🍿 خستم، فیلمی سریالی چیزی معرفی کن", callback_data='fun_stuff')]
         ]
-        await query.edit_message_text("منوی اصلی. یک گزینه را انتخاب کنید:", reply_markup=InlineKeyboardMarkup(keyboard))
+        await query.edit_message_text("منوی اصلی. یک گزینه انتخاب کن:", reply_markup=InlineKeyboardMarkup(keyboard))
 
 def main():
-    # بررسی اینکه توکن تنظیم شده باشد
     if not TOKEN:
-        print("خطا: توکن تنظیم نشده است. لطفاً متغیر TOKEN را در تنظیمات سرور تنظیم کنید.")
+        print("خطا: توکن تنظیم نشده است.")
         return
 
-    # توکن رو توی این تابع استفاده می‌کنیم
     application = Application.builder().token(TOKEN).build()
-
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CallbackQueryHandler(button_handler))
 
